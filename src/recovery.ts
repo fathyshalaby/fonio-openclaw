@@ -10,7 +10,7 @@ import {
   getRecoveryJobBySlot, createRecoveryJob, updateRecoveryJob, getRecoveryJob,
   createCallAttempt, updateCallAttempt, getCallAttemptByConversationId,
   createAppointment, updateWaitlistStatus, getWaitlistEntry, getPatient,
-  listCallAttemptsByJob,
+  listCallAttemptsByJob, getPractice,
 } from "./store.js";
 import { rankCandidates } from "./scoring.js";
 import type { ScoredCandidate, CallAttemptOutcome, CallAttemptStatus, RecoveryJob } from "./types.js";
@@ -138,8 +138,8 @@ async function fireNextCall(jobId: string): Promise<void> {
         slot_time: formatSlotTime(slot.starts_at),
         provider_name: slot.provider_name,
         appointment_type: slot.appointment_type_name,
-        practice_name: "Vienna Dental Centre",
-        practice_phone: "+43 1 234 5678",
+        practice_name: getPractice()?.name ?? "Our Practice",
+        practice_phone: getPractice()?.phone ?? "",
       },
     });
 
@@ -259,10 +259,11 @@ function buildFirstMessage(patient: { name: string; language: string }, slot: { 
   const firstName = patient.name.split(" ")[0];
   const day = formatSlotDate(slot.starts_at);
   const time = formatSlotTime(slot.starts_at);
+  const practiceName = getPractice()?.name ?? "Our Practice";
   if (patient.language === "de") {
-    return `Hallo ${firstName}, hier ist Vienna Dental Centre. Wir haben einen kurzfristig frei gewordenen Termin für eine ${slot.appointment_type_name} — ${day} um ${time} bei ${slot.provider_name}. Wäre das für Sie möglich?`;
+    return `Hallo ${firstName}, hier ist ${practiceName}. Wir haben einen kurzfristig frei gewordenen Termin für eine ${slot.appointment_type_name} — ${day} um ${time} bei ${slot.provider_name}. Wäre das für Sie möglich?`;
   }
-  return `Hi ${firstName}, this is Vienna Dental Centre. We just had a cancellation and you're on our waiting list for a ${slot.appointment_type_name}. We have a slot on ${day} at ${time} with ${slot.provider_name} — would that work for you?`;
+  return `Hi ${firstName}, this is ${practiceName}. We just had a cancellation and you're on our waiting list for a ${slot.appointment_type_name}. We have a slot on ${day} at ${time} with ${slot.provider_name} — would that work for you?`;
 }
 
 function formatSlotDate(isoString: string): string {

@@ -4,11 +4,13 @@
  * patient and slot — sounds personal, not like a robocall.
  */
 import type { Patient, SlotWithDetails } from "./types.js";
+import { getPractice } from "./store.js";
 
 export function buildAgentPrompt(patient: Patient, slot: SlotWithDetails, _slotDetails: SlotWithDetails): string {
-  const practiceName = "Vienna Dental Centre";
-  const practicePhone = "+43 1 234 5678";
-  const practiceAddress = "Mariahilfer Strasse 55, 1060 Wien";
+  const practice = getPractice();
+  const practiceName = practice?.name ?? "Our Practice";
+  const practicePhone = practice?.phone ?? "";
+  const practiceAddress = practice?.address ?? "";
   const firstName = patient.name.split(" ")[0];
   const date = new Date(slot.starts_at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const time = new Date(slot.starts_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });

@@ -13,11 +13,13 @@ db.exec("PRAGMA foreign_keys = ON");
 // ── Schema ────────────────────────────────────────────────────────────────────
 db.exec(`
 CREATE TABLE IF NOT EXISTS practice (
-  id      TEXT PRIMARY KEY,
-  name    TEXT NOT NULL,
-  phone   TEXT,
-  address TEXT,
-  timezone TEXT DEFAULT 'Europe/Vienna'
+  id       TEXT PRIMARY KEY,
+  name     TEXT NOT NULL,
+  phone    TEXT,
+  address  TEXT,
+  timezone TEXT DEFAULT 'Europe/Vienna',
+  specialty TEXT DEFAULT 'General Practice',
+  website  TEXT
 );
 
 CREATE TABLE IF NOT EXISTS providers (
@@ -148,6 +150,14 @@ CREATE TABLE IF NOT EXISTS tool_calls_log (
 );
 `);
 
+// ── Migrations (safe — ignore if column already exists) ──────────────────────
+for (const migration of [
+  `ALTER TABLE practice ADD COLUMN specialty TEXT DEFAULT 'General Practice'`,
+  `ALTER TABLE practice ADD COLUMN website TEXT`,
+]) {
+  try { db.exec(migration); } catch { /* already exists */ }
+}
+
 // ── Seed demo data ─────────────────────────────────────────────────────────────
 export function seedDemoData(): void {
   const existing = db.prepare("SELECT id FROM practice WHERE id = 'practice_1'").get();
@@ -165,9 +175,10 @@ export function seedDemoData(): void {
   };
 
   // Practice
-  db.prepare(`INSERT INTO practice VALUES (?,?,?,?,?)`).run(
+  db.prepare(`INSERT INTO practice (id,name,phone,address,timezone,specialty,website) VALUES (?,?,?,?,?,?,?)`).run(
     "practice_1", "Vienna Dental Centre", "+43 1 234 5678",
-    "Mariahilfer Strasse 55, 1060 Wien", "Europe/Vienna"
+    "Mariahilfer Strasse 55, 1060 Wien", "Europe/Vienna",
+    "Dental Practice", "https://viennadental.at"
   );
 
   // Providers

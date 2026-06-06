@@ -4,7 +4,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { config, getMissingElevenLabsConfig, isCallConfigured } from "./config.js";
 import { ConfigurationError, UpstreamProviderError } from "./providers/elevenlabs.js";
 import {
-  getPractice, listSlots, getSlotWithDetails, cancelSlot,
+  getPractice, updatePractice, listSlots, getSlotWithDetails, cancelSlot,
   listActiveWaitlist, listAllWaitlist, listRecoveryJobs, getRecoveryJob, getRecoveryJobWithDetails,
   listCallAttemptsByJob, getDashboardMetrics, listProviders, listAppointmentTypes,
   getCallAttemptByConversationId, updateCallAttempt,
@@ -537,6 +537,85 @@ app.get("/api/tools", (req, res) => {
     { name: "available_slots",   method: "GET",  path: "/api/tools/slots?type={name}",    description: "Return available appointment slots, optionally filtered by type." },
     { name: "cancel_appointment",method: "POST", path: "/api/tools/cancel",              description: "Cancel a booked slot and automatically trigger waitlist recovery." },
   ], base: `${req.protocol}://${req.get("host")}` });
+});
+
+// ── Settings (Practice config + fonio integration) ────────────────────────────
+// This is the "make it a product" layer — any fonio customer configures here.
+app.get("/api/settings", (req, res) => {
+  const practice = getPractice();
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
+  const fonioConnected = Boolean(config.FONIO_API_KEY);
+  const fonioFromNumber = config.FONIO_FROM_NUMBER ?? null;
+  const assistantSnippet = `## OpenCall Tool Integration
+When a call starts, use these tools to serve the patient:
+
+1. Identify caller: GET ${baseUrl}/api/tools/patient?phone={caller_phone_number}
+2. Check available slots: GET ${baseUrl}/api/tools/slots?type={appointment_type}
+3. Register new patient: POST ${baseUrl}/api/tools/patient
+4. Add to waiting list: POST ${baseUrl}/api/tools/waitlist
+5. Cancel appointment: POST ${baseUrl}/api/tools/cancel
+
+Always call tool 1 first to identify the caller. Pass the result's patient_id to other tools where needed.`;
+
+  res.json({
+    practice: practice ?? null,
+    fonio: {
+      connected: fonioConnected,
+      from_number: fonioFromNumber,
+      agent_id: config.FONIO_AGENT_ID ?? null,
+    },
+    integration: {
+      webhook_url: `${baseUrl}/webhooks/fonio`,
+      tool_api_base: `${baseUrl}/api/tools`,
+      assistant_snippet: assistantSnippet,
+    },
+    env: {
+      demo_mode: config.DEMO_MODE,
+      has_openai: Boolean(config.OPENAI_API_KEY),
+    },
+  });
+});
+
+app.put("/api/settings", (req, res, next) => {
+  try {
+    const schema = z.object({
+      name:      z.string().min(1).max(200).optional(),
+      phone:     z.string().max(30).optional(),
+      address:   z.string().max(300).optional(),
+      specialty: z.string().max(100).optional(),
+      website:   z.string().url().max(300).optional().or(z.literal("")),
+    });
+    const patch = schema.parse(req.body);
+    // Convert empty strings to null
+    const cleanPatch = Object.fromEntries(
+      Object.entries(patch).map(([k, v]) => [k, v === "" ? null : v])
+    ) as Parameters<typeof updatePractice>[0];
+    const updated = updatePractice(cleanPatch);
+    res.json({ practice: updated });
+  } catch (error) { next(error); }
+});
+
+app.post("/api/settings/test-fonio", async (_req, res, next) => {
+  try {
+    if (!config.FONIO_API_KEY) {
+      res.status(503).json({ ok: false, error: "FONIO_API_KEY not set in environment" });
+      return;
+    }
+    const response = await fetch(`${config.FONIO_BASE_URL}/api/public/v1/test-api-key`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.FONIO_API_KEY}`,
+      },
+      body: JSON.stringify({}),
+    });
+    const body = await response.json() as { status?: string; message?: string };
+    if (body.status === "success") {
+      res.json({ ok: true, message: body.message ?? "API key is valid" });
+    } else {
+      res.status(400).json({ ok: false, error: body.message ?? "API key invalid" });
+    }
+  } catch (error) { next(error); }
 });
 
 // ── Agent Studio ───────────────────────────────────────────────────────────────

@@ -26,6 +26,7 @@ function loadView(v) {
   if (v === 'tools')    loadTools();
   if (v === 'agent')    loadAgentStudio();
   if (v === 'history')  loadHistory();
+  if (v === 'setup')    loadSetup();
 }
 
 // ── Init ────────────────────────────────────────────────────────
@@ -967,4 +968,120 @@ function toast(msg, type = 'success') {
   el.textContent = msg;
   c.appendChild(el);
   setTimeout(() => el.remove(), 3500);
+}
+
+function copyText(elementId) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  const text = el.tagName === 'PRE' ? el.textContent : el.textContent;
+  navigator.clipboard.writeText(text).then(() => toast('Copied!', 'success')).catch(() => toast('Copy failed', 'error'));
+}
+
+// ── Setup / Connect view ─────────────────────────────────────────────────────
+let setupData = null;
+
+async function loadSetup() {
+  try {
+    const d = await fetch(API + '/api/settings').then(r => r.json());
+    setupData = d;
+    const { practice, fonio, integration, env } = d;
+
+    // Fill practice form
+    if (practice) {
+      document.getElementById('setupName').value     = practice.name     || '';
+      document.getElementById('setupSpecialty').value = practice.specialty || '';
+      document.getElementById('setupPhone').value    = practice.phone    || '';
+      document.getElementById('setupAddress').value  = practice.address  || '';
+      document.getElementById('setupWebsite').value  = practice.website  || '';
+    }
+
+    // fonio status badges
+    setStatusBadge('setupFonioKeyStatus', fonio.connected, fonio.connected ? 'Connected' : 'Not set');
+    setStatusBadge('setupFonioFromStatus', !!fonio.from_number, fonio.from_number || 'Not set');
+    setStatusBadge('setupOpenAIStatus', env.has_openai, env.has_openai ? 'Connected' : 'Optional', !env.has_openai);
+
+    // Integration URLs
+    document.getElementById('setupWebhookUrl').textContent  = integration.webhook_url;
+    document.getElementById('setupToolApiBase').textContent = integration.tool_api_base;
+    document.getElementById('setupSnippet').textContent     = integration.assistant_snippet;
+
+    // Checklist
+    updateSetupChecklist(practice, fonio);
+
+    // Wire save + test buttons
+    document.getElementById('btnSaveSetup')?.addEventListener('click', saveSetup);
+    document.getElementById('btnTestFonio')?.addEventListener('click', testFonioConnection);
+  } catch (e) { toast('Failed to load settings: ' + e.message, 'error'); }
+}
+
+function setStatusBadge(id, ok, label, isGray = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = label;
+  el.className = 'setup-badge ' + (isGray ? 'setup-badge-gray' : ok ? 'setup-badge-ok' : 'setup-badge-warn');
+}
+
+function updateSetupChecklist(practice, fonio) {
+  const hasPractice = practice && practice.name && practice.name !== 'Your Practice';
+  const hasFonio = fonio.connected;
+  const hasFrom = !!fonio.from_number;
+  setCheckItem('chk-practice', hasPractice);
+  setCheckItem('chk-fonio', hasFonio);
+  setCheckItem('chk-from', hasFrom);
+}
+
+function setCheckItem(id, done) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'setup-check-item' + (done ? ' done' : '');
+  el.querySelector('.check-icon').textContent = done ? '✓' : '○';
+}
+
+async function saveSetup() {
+  const btn = document.getElementById('btnSaveSetup');
+  if (btn) { btn.textContent = 'Saving…'; btn.disabled = true; }
+  try {
+    const body = {
+      name:      document.getElementById('setupName').value.trim(),
+      specialty: document.getElementById('setupSpecialty').value.trim(),
+      phone:     document.getElementById('setupPhone').value.trim(),
+      address:   document.getElementById('setupAddress').value.trim(),
+      website:   document.getElementById('setupWebsite').value.trim(),
+    };
+    if (!body.name) { toast('Practice name is required', 'error'); return; }
+    const r = await fetch(API + '/api/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Failed');
+    // Update subtitle in cockpit
+    const sub = document.getElementById('practiceSubtitle');
+    if (sub) sub.textContent = d.practice.name;
+    // Refresh checklist
+    if (setupData) updateSetupChecklist(d.practice, setupData.fonio);
+    toast('✓ Practice info saved', 'success');
+  } catch (e) { toast(e.message, 'error'); }
+  finally { if (btn) { btn.textContent = 'Save Practice Info'; btn.disabled = false; } }
+}
+
+async function testFonioConnection() {
+  const btn = document.getElementById('btnTestFonio');
+  const result = document.getElementById('fonioTestResult');
+  if (btn) { btn.textContent = 'Testing…'; btn.disabled = true; }
+  if (result) result.textContent = '';
+  try {
+    const r = await fetch(API + '/api/settings/test-fonio', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) {
+      if (result) result.innerHTML = '<span style="color:var(--green)">✓ ' + esc(d.message) + '</span>';
+      setStatusBadge('setupFonioKeyStatus', true, 'Connected');
+      setCheckItem('chk-fonio', true);
+      toast('fonio API key is valid', 'success');
+    } else {
+      if (result) result.innerHTML = '<span style="color:var(--red,#ef4444)">✗ ' + esc(d.error) + '</span>';
+      toast(d.error, 'error');
+    }
+  } catch (e) { toast(e.message, 'error'); }
+  finally { if (btn) { btn.textContent = '✓ Test fonio connection'; btn.disabled = false; } }
 }

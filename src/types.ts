@@ -6,6 +6,8 @@ export type Practice = {
   phone: string | null;
   address: string | null;
   timezone: string;
+  specialty: string | null;
+  website: string | null;
 };
 
 export type Provider = {

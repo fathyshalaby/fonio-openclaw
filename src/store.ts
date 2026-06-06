@@ -11,6 +11,16 @@ import type {
 export const getPractice = (): Practice | undefined =>
   db.prepare("SELECT * FROM practice LIMIT 1").get() as Practice | undefined;
 
+export function updatePractice(patch: Partial<Pick<Practice, "name" | "phone" | "address" | "specialty" | "website">>): Practice {
+  const updates = Object.entries(patch).filter(([, v]) => v !== undefined);
+  if (updates.length > 0) {
+    const setClause = updates.map(([k]) => `${k} = ?`).join(", ");
+    db.prepare(`UPDATE practice SET ${setClause} WHERE id = 'practice_1'`)
+      .run(...updates.map(([, v]) => v));
+  }
+  return db.prepare("SELECT * FROM practice LIMIT 1").get() as Practice;
+}
+
 // ── Providers ─────────────────────────────────────────────────────────────────
 export const getProvider = (id: string): Provider | undefined =>
   db.prepare("SELECT * FROM providers WHERE id = ?").get(id) as Provider | undefined;
