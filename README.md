@@ -96,6 +96,10 @@ Each waitlist candidate is scored 0–100 against the freed slot:
 
 ## Quick Start
 
+> 📘 For a full walkthrough — every env variable, fonio webhook/tool wiring, the
+> assistant prompt snippet, and the complete API reference — see
+> [**docs/SETUP.md**](docs/SETUP.md).
+
 ```bash
 # 1. Clone and install
 cd fonio
