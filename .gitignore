@@ -3,3 +3,9 @@ dist/
 .env
 .DS_Store
 npm-debug.log*
+
+# Local SQLite databases (runtime state — should not be committed)
+*.db
+*.db-wal
+*.db-shm
+.pglite/
