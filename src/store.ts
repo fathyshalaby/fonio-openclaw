@@ -28,12 +28,34 @@ export const getProvider = (id: string): Provider | undefined =>
 export const listProviders = (): Provider[] =>
   db.prepare("SELECT * FROM providers WHERE active = 1").all() as Provider[];
 
+export function createProvider(data: { name: string; specialty?: string | null }): Provider {
+  const id = `prov_${randomUUID().slice(0, 8)}`;
+  db.prepare("INSERT INTO providers (id, practice_id, name, specialty, active) VALUES (?,?,?,?,1)")
+    .run(id, "practice_1", data.name, data.specialty ?? null);
+  return db.prepare("SELECT * FROM providers WHERE id = ?").get(id) as Provider;
+}
+
+export function deleteProvider(id: string): void {
+  db.prepare("UPDATE providers SET active = 0 WHERE id = ?").run(id);
+}
+
 // ── Appointment types ─────────────────────────────────────────────────────────
 export const getAppointmentType = (id: string): AppointmentType | undefined =>
   db.prepare("SELECT * FROM appointment_types WHERE id = ?").get(id) as AppointmentType | undefined;
 
 export const listAppointmentTypes = (): AppointmentType[] =>
   db.prepare("SELECT * FROM appointment_types WHERE practice_id = (SELECT id FROM practice LIMIT 1)").all() as AppointmentType[];
+
+export function createAppointmentType(data: { name: string; duration_minutes: number; revenue_euros: number }): AppointmentType {
+  const id = `at_${randomUUID().slice(0, 8)}`;
+  db.prepare("INSERT INTO appointment_types (id, practice_id, name, duration_minutes, revenue_euros) VALUES (?,?,?,?,?)")
+    .run(id, "practice_1", data.name, data.duration_minutes, data.revenue_euros);
+  return db.prepare("SELECT * FROM appointment_types WHERE id = ?").get(id) as AppointmentType;
+}
+
+export function deleteAppointmentType(id: string): void {
+  db.prepare("DELETE FROM appointment_types WHERE id = ?").run(id);
+}
 
 // ── Slots ─────────────────────────────────────────────────────────────────────
 export const getSlot = (id: string): Slot | undefined =>

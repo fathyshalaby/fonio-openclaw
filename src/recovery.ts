@@ -17,15 +17,11 @@ import type { ScoredCandidate, CallAttemptOutcome, CallAttemptStatus, RecoveryJo
 import { buildAgentPrompt } from "./agent-prompt.js";
 import { config } from "./config.js";
 
-// Lazy-import the provider so we avoid circular imports at startup
+// Lazy-import the provider so we avoid circular imports at startup.
+// fonio is the only voice provider — inbound and outbound.
 async function getCallProvider() {
-  // Prefer fonio native API when configured; fall back to ElevenLabs
-  const { isFonioConfigured, FonioProvider } = await import("./providers/fonio.js");
-  if (isFonioConfigured() && !config.DEMO_MODE) {
-    return new FonioProvider();
-  }
-  const { ElevenLabsProvider } = await import("./providers/elevenlabs.js");
-  return new ElevenLabsProvider();
+  const { FonioProvider } = await import("./providers/fonio.js");
+  return new FonioProvider();
 }
 
 // ── Trigger recovery for a freed slot ─────────────────────────────────────────

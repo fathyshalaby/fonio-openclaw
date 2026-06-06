@@ -17,7 +17,7 @@
     </div>
     <div>
       <div class="brand-name">OpenCall</div>
-      <div class="brand-sub">AI Scheduling Agent · fonio.ai</div>
+      <div class="brand-sub" id="brandSub">AI Scheduling Agent · fonio.ai</div>
     </div>
   </div>
   <nav class="sidebar-nav">
@@ -41,9 +41,9 @@
   <div class="sidebar-divider"></div>
   <div class="sidebar-context">
     <div class="context-label">INTEGRATION</div>
-    <div class="context-item"><span class="ctx-dot ctx-green"></span><span>fonio inbound</span></div>
-    <div class="context-item"><span class="ctx-dot ctx-green"></span><span>Outbound calls</span></div>
-    <div class="context-item"><span class="ctx-dot ctx-amber"></span><span>Calendar sync</span></div>
+    <div class="context-item"><span class="ctx-dot ctx-amber" id="ctxDotFonio"></span><span>fonio inbound</span></div>
+    <div class="context-item"><span class="ctx-dot ctx-amber" id="ctxDotOutbound"></span><span>Outbound calls</span></div>
+    <div class="context-item"><span class="ctx-dot ctx-amber" id="ctxDotOpenAI"></span><span>AI enhance</span></div>
   </div>
   <div class="sidebar-footer">
     <div class="status-dot" id="statusDot"></div>
@@ -65,6 +65,7 @@
         <button class="btn btn-fonio" id="btnFonioTrigger">
           <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>Trigger via fonio</button>
         <button class="btn btn-primary" id="btnSimulate">⚡ Direct Cancel</button>
+        <button class="btn btn-ghost btn-sm" id="btnResetDemo" title="Wipe all data and restore the original demo state">↺ Reset demo</button>
       </div>
     </header>
 
@@ -587,6 +588,41 @@
               <button class="btn-copy" onclick="copyText('setupSnippet')">Copy</button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Providers -->
+      <div class="setup-card">
+        <div class="setup-card-header">
+          <div class="setup-step-badge" style="background:var(--muted)">4</div>
+          <div>
+            <div class="setup-card-title">Providers / Staff</div>
+            <div class="setup-card-sub">Doctors and staff who appear in the scheduling system</div>
+          </div>
+        </div>
+        <div id="providerList" class="setup-list">Loading…</div>
+        <div class="setup-add-row" style="margin-top:10px">
+          <input type="text" id="newProviderName" placeholder="Dr. Name" class="setup-inline-input" />
+          <input type="text" id="newProviderSpecialty" placeholder="Specialty (optional)" class="setup-inline-input" />
+          <button class="btn btn-ghost btn-sm" id="btnAddProvider">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Step 5: Appointment types -->
+      <div class="setup-card">
+        <div class="setup-card-header">
+          <div class="setup-step-badge" style="background:var(--muted)">5</div>
+          <div>
+            <div class="setup-card-title">Appointment Types</div>
+            <div class="setup-card-sub">Services offered — used for waitlist matching and revenue tracking</div>
+          </div>
+        </div>
+        <div id="apptTypeList" class="setup-list">Loading…</div>
+        <div class="setup-add-row" style="margin-top:10px">
+          <input type="text" id="newTypeName" placeholder="e.g. Routine Checkup" class="setup-inline-input" style="flex:2" />
+          <input type="number" id="newTypeDuration" placeholder="min" class="setup-inline-input" style="flex:0.7;min-width:60px" min="5" max="480" />
+          <input type="number" id="newTypeRevenue" placeholder="€" class="setup-inline-input" style="flex:0.7;min-width:60px" min="0" step="0.01" />
+          <button class="btn btn-ghost btn-sm" id="btnAddApptType">+ Add</button>
         </div>
       </div>
 

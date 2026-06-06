@@ -5,14 +5,8 @@ dotenv.config();
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
-  // ElevenLabs (voice calls)
-  ELEVENLABS_API_KEY: z.string().optional(),
-  ELEVENLABS_AGENT_ID: z.string().optional(),
-  ELEVENLABS_AGENT_PHONE_NUMBER_ID: z.string().optional(),
-  ELEVENLABS_TELEPHONY_PROVIDER: z.enum(["twilio", "sip"]).default("twilio"),
-  ELEVENLABS_BASE_URL: z.string().url().default("https://api.elevenlabs.io"),
-  ELEVENLABS_WEBHOOK_SECRET: z.string().optional(),
-  // fonio outbound calls (Public API — https://app.fonio.ai/api/docs)
+  // fonio — the single voice provider for inbound + outbound calls
+  // Public API: https://app.fonio.ai/api/docs
   FONIO_API_KEY: z.string().optional(),
   FONIO_BASE_URL: z.string().url().default("https://app.fonio.ai"),
   // ID of the fonio assistant — informational only (assistant is tied to fromNumber in fonio)
@@ -29,15 +23,15 @@ const envSchema = z.object({
 
 export const config = envSchema.parse(process.env);
 
-export function getMissingElevenLabsConfig(): string[] {
+// Required config to place real fonio calls.
+export function getMissingCallConfig(): string[] {
   const required: Array<[string, string | undefined]> = [
-    ["ELEVENLABS_API_KEY", config.ELEVENLABS_API_KEY],
-    ["ELEVENLABS_AGENT_ID", config.ELEVENLABS_AGENT_ID],
-    ["ELEVENLABS_AGENT_PHONE_NUMBER_ID", config.ELEVENLABS_AGENT_PHONE_NUMBER_ID]
+    ["FONIO_API_KEY", config.FONIO_API_KEY],
+    ["FONIO_FROM_NUMBER", config.FONIO_FROM_NUMBER],
   ];
   return required.filter(([, value]) => !value).map(([key]) => key);
 }
 
 export function isCallConfigured(): boolean {
-  return config.DEMO_MODE || getMissingElevenLabsConfig().length === 0;
+  return config.DEMO_MODE || getMissingCallConfig().length === 0;
 }
