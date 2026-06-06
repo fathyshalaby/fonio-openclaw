@@ -1,0 +1,14 @@
+{
+  "toNumber": "+15551234567",
+  "userId": "lead_123",
+  "firstMessage": "Hi Maya, this is Fonio calling about your consultation request. Is now still a good time?",
+  "prompt": "You are a concise appointment qualification agent for Fonio. Confirm consent to continue, qualify the caller's need, answer basic questions, and offer to schedule a follow-up. If the person asks for a human, offer transfer or callback. Keep responses under two sentences.",
+  "language": "en",
+  "dynamicVariables": {
+    "lead_name": "Maya",
+    "lead_source": "website_demo_form",
+    "requested_service": "AI receptionist demo"
+  },
+  "callRecordingEnabled": false,
+  "ringingTimeoutSecs": 45
+}

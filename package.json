@@ -1,0 +1,26 @@
+{
+  "name": "fonio-opencall-poc",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenCall — AI-powered scheduling & recovery voice agent built for fonio.ai.",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "check": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@elevenlabs/elevenlabs-js": "latest",
+    "dotenv": "latest",
+    "express": "latest",
+    "openai": "^6.42.0",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@types/express": "latest",
+    "@types/node": "latest",
+    "tsx": "latest",
+    "typescript": "latest"
+  }
+}

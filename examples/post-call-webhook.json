@@ -1,0 +1,28 @@
+{
+  "type": "post_call_transcription",
+  "event_timestamp": 1739537297,
+  "data": {
+    "agent_id": "agent_123",
+    "conversation_id": "conv_123",
+    "status": "done",
+    "transcript": [
+      {
+        "role": "agent",
+        "message": "Hi Maya, this is Fonio calling about your consultation request. Is now still a good time?",
+        "time_in_call_secs": 0
+      },
+      {
+        "role": "user",
+        "message": "Yes, I can talk for a minute.",
+        "time_in_call_secs": 4
+      }
+    ],
+    "metadata": {
+      "call_duration_secs": 38
+    },
+    "analysis": {
+      "call_successful": "success",
+      "transcript_summary": "The lead consented to the call and asked for a follow-up demo later this week."
+    }
+  }
+}
