@@ -11,7 +11,6 @@
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@elevenlabs/elevenlabs-js": "latest",
     "dotenv": "latest",
     "express": "latest",
     "openai": "^6.42.0",

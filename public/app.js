@@ -48,10 +48,43 @@ async function checkHealth() {
       dot.className = 'status-dot error';
       txt.textContent = 'Offline';
     }
+
+    // Update practice name in cockpit header + sidebar brand
+    if (d.practice?.name) {
+      const sub = document.getElementById('practiceSubtitle');
+      if (sub) sub.textContent = d.practice.name;
+      const brandSub = document.getElementById('brandSub');
+      if (brandSub) brandSub.textContent = d.practice.specialty || 'AI Scheduling Agent';
+    }
+
+    // Update sidebar integration dots
+    setCtxDot('ctxDotFonio',    d.fonioConnected,    'fonio inbound');
+    setCtxDot('ctxDotOutbound', !!d.fonioFromNumber,  'Outbound calls');
+    setCtxDot('ctxDotOpenAI',   d.openaiConfigured,  'AI enhance');
+
+    // Localhost webhook warning
+    if (d.isLocalhost && !d.demoMode) {
+      const existing = document.getElementById('localhostWarn');
+      if (!existing) {
+        const warn = document.createElement('div');
+        warn.id = 'localhostWarn';
+        warn.style.cssText = 'background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:8px 12px;font-size:0.76rem;color:#b45309;margin:12px 0 0;line-height:1.5';
+        warn.innerHTML = '⚠ Running on localhost — fonio webhooks won\'t reach this server. Use <strong>ngrok</strong> or deploy to expose a public URL.';
+        document.getElementById('statusText')?.parentElement?.appendChild(warn);
+      }
+    }
   } catch {
     document.getElementById('statusDot').className = 'status-dot error';
     document.getElementById('statusText').textContent = 'Offline';
   }
+}
+
+function setCtxDot(id, active, label) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'ctx-dot ' + (active ? 'ctx-green' : 'ctx-amber');
+  const span = el.nextElementSibling;
+  if (span) span.textContent = label;
 }
 
 // ── Polling ─────────────────────────────────────────────────────
@@ -935,6 +968,22 @@ document.getElementById('btnRefresh')?.addEventListener('click', async () => {
   toast('Refreshed', 'success');
 });
 
+// ── Reset demo ─────────────────────────────────────────────────
+document.getElementById('btnResetDemo')?.addEventListener('click', async () => {
+  if (!confirm('Reset the demo? This wipes all slots, waitlist, jobs and call history and restores the original demo data.')) return;
+  const btn = document.getElementById('btnResetDemo');
+  btn.disabled = true; btn.textContent = 'Resetting…';
+  try {
+    const r = await fetch(API + '/api/demo/reset', { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Failed');
+    state.activeJobId = null;
+    await loadCockpit();
+    toast('↺ ' + d.message, 'success');
+  } catch (e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = '↺ Reset demo'; }
+});
+
 // ── Helpers ────────────────────────────────────────────────────
 function fmtDT(iso) {
   if (!iso) return '—';
@@ -1008,10 +1057,108 @@ async function loadSetup() {
     // Checklist
     updateSetupChecklist(practice, fonio);
 
-    // Wire save + test buttons
-    document.getElementById('btnSaveSetup')?.addEventListener('click', saveSetup);
-    document.getElementById('btnTestFonio')?.addEventListener('click', testFonioConnection);
+    // Providers + appointment types
+    loadProvidersAndTypes();
+
+    // Wire buttons once (loadSetup runs on every nav to the Setup view)
+    const saveBtn = document.getElementById('btnSaveSetup');
+    if (saveBtn && !saveBtn.dataset.bound) {
+      saveBtn.dataset.bound = '1';
+      saveBtn.addEventListener('click', saveSetup);
+      document.getElementById('btnTestFonio')?.addEventListener('click', testFonioConnection);
+      document.getElementById('btnAddProvider')?.addEventListener('click', addProvider);
+      document.getElementById('btnAddApptType')?.addEventListener('click', addApptType);
+    }
   } catch (e) { toast('Failed to load settings: ' + e.message, 'error'); }
+}
+
+// ── Providers + Appointment Types CRUD ────────────────────────────────────────
+async function loadProvidersAndTypes() {
+  try {
+    const d = await fetch(API + '/api/practice').then(r => r.json());
+    renderProviderList(d.providers || []);
+    renderApptTypeList(d.appointmentTypes || []);
+  } catch {
+    const pl = document.getElementById('providerList');
+    const al = document.getElementById('apptTypeList');
+    if (pl) pl.innerHTML = '<div class="setup-list-empty">Failed to load.</div>';
+    if (al) al.innerHTML = '<div class="setup-list-empty">Failed to load.</div>';
+  }
+}
+
+function renderProviderList(providers) {
+  const el = document.getElementById('providerList');
+  if (!el) return;
+  if (!providers.length) { el.innerHTML = '<div class="setup-list-empty">No providers yet — add one below.</div>'; return; }
+  el.innerHTML = providers.map(p =>
+    `<div class="setup-list-item"><span>${esc(p.name)}${p.specialty ? ` <span class="sli-meta">· ${esc(p.specialty)}</span>` : ''}</span>` +
+    `<button class="sli-del" title="Remove" data-id="${esc(p.id)}" data-kind="provider">×</button></div>`
+  ).join('');
+  el.querySelectorAll('.sli-del').forEach(b => b.addEventListener('click', onDeleteListItem));
+}
+
+function renderApptTypeList(types) {
+  const el = document.getElementById('apptTypeList');
+  if (!el) return;
+  if (!types.length) { el.innerHTML = '<div class="setup-list-empty">No appointment types yet — add one below.</div>'; return; }
+  el.innerHTML = types.map(t =>
+    `<div class="setup-list-item"><span>${esc(t.name)} <span class="sli-meta">· ${t.duration_minutes} min · €${t.revenue_euros}</span></span>` +
+    `<button class="sli-del" title="Remove" data-id="${esc(t.id)}" data-kind="type">×</button></div>`
+  ).join('');
+  el.querySelectorAll('.sli-del').forEach(b => b.addEventListener('click', onDeleteListItem));
+}
+
+async function onDeleteListItem(e) {
+  const btn = e.currentTarget;
+  const { id, kind } = btn.dataset;
+  const url = kind === 'provider' ? `/api/settings/providers/${id}` : `/api/settings/appointment-types/${id}`;
+  try {
+    const r = await fetch(API + url, { method: 'DELETE' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Delete failed');
+    toast('Removed', 'success');
+    loadProvidersAndTypes();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function addProvider() {
+  const nameEl = document.getElementById('newProviderName');
+  const specEl = document.getElementById('newProviderSpecialty');
+  const name = nameEl.value.trim();
+  if (!name) { toast('Provider name is required', 'error'); return; }
+  try {
+    const r = await fetch(API + '/api/settings/providers', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, specialty: specEl.value.trim() || undefined })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Failed');
+    nameEl.value = ''; specEl.value = '';
+    toast('✓ Provider added', 'success');
+    loadProvidersAndTypes();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function addApptType() {
+  const nameEl = document.getElementById('newTypeName');
+  const durEl = document.getElementById('newTypeDuration');
+  const revEl = document.getElementById('newTypeRevenue');
+  const name = nameEl.value.trim();
+  const duration_minutes = parseInt(durEl.value, 10);
+  const revenue_euros = parseFloat(revEl.value);
+  if (!name) { toast('Type name is required', 'error'); return; }
+  if (!duration_minutes || duration_minutes < 5) { toast('Enter a duration of at least 5 minutes', 'error'); return; }
+  if (isNaN(revenue_euros) || revenue_euros < 0) { toast('Enter a valid revenue amount', 'error'); return; }
+  try {
+    const r = await fetch(API + '/api/settings/appointment-types', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, duration_minutes, revenue_euros })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Failed');
+    nameEl.value = ''; durEl.value = ''; revEl.value = '';
+    toast('✓ Appointment type added', 'success');
+    loadProvidersAndTypes();
+  } catch (e) { toast(e.message, 'error'); }
 }
 
 function setStatusBadge(id, ok, label, isGray = false) {

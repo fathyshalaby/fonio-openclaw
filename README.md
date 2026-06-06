@@ -54,7 +54,7 @@ Live dashboard shows every step in real time
 | Waitlist scoring algorithm (100-pt scale) | ✅ |
 | Recovery job orchestration (up to 6 candidates) | ✅ |
 | Dynamic agent prompt per patient + slot | ✅ |
-| ElevenLabs outbound voice call integration | ✅ |
+| fonio outbound voice call integration | ✅ |
 | Post-call webhook → outcome processing | ✅ |
 | Slot booking + waitlist status update | ✅ |
 | Escalation on queue exhaustion | ✅ |
@@ -87,7 +87,7 @@ Each waitlist candidate is scored 0–100 against the freed slot:
 |---|---|
 | Runtime | Node.js 24 (ESM, TypeScript 5) |
 | Web framework | Express 5 |
-| Voice calls | ElevenLabs ElevenAgents API |
+| Voice calls | fonio Public API (inbound + outbound) |
 | Database | Node built-in `node:sqlite` (zero native deps) |
 | Validation | Zod |
 | Dashboard | Vanilla HTML/CSS/JS (no framework) |
@@ -96,6 +96,10 @@ Each waitlist candidate is scored 0–100 against the freed slot:
 
 ## Quick Start
 
+> 📘 For a full walkthrough — every env variable, fonio webhook/tool wiring, the
+> assistant prompt snippet, and the complete API reference — see
+> [**docs/SETUP.md**](docs/SETUP.md).
+
 ```bash
 # 1. Clone and install
 cd fonio
@@ -103,7 +107,7 @@ npm install
 
 # 2. Configure environment
 cp .env.example .env
-# Edit .env with your ElevenLabs credentials (optional for demo mode)
+# Edit .env with your fonio credentials (optional for demo mode)
 
 # 3. Start in demo mode (no real calls)
 DEMO_MODE=true npm run dev
@@ -130,19 +134,17 @@ open http://localhost:3000
 
 ---
 
-## Live Calls (with ElevenLabs credentials)
+## Live Calls (with fonio credentials)
 
 Set these in your `.env`:
 
 ```
-ELEVENLABS_API_KEY=...
-ELEVENLABS_AGENT_ID=...
-ELEVENLABS_AGENT_PHONE_NUMBER_ID=...
-ELEVENLABS_TELEPHONY_PROVIDER=twilio   # or sip
-ELEVENLABS_WEBHOOK_SECRET=...          # optional but recommended
+FONIO_API_KEY=...                      # app.fonio.ai → Settings → API
+FONIO_FROM_NUMBER=+43...               # outbound-enabled number registered in fonio
+FONIO_WEBHOOK_SECRET=...               # optional but recommended (HMAC verification)
 ```
 
-Then start without `DEMO_MODE=true` and the system will make real calls.
+Then start without `DEMO_MODE=true` and the system will place real calls through fonio.
 
 ---
 
@@ -157,8 +159,7 @@ Then start without `DEMO_MODE=true` and the system will make real calls.
 | `GET` | `/api/recovery-jobs/:id` | Single job with attempts |
 | `GET` | `/api/metrics` | Dashboard metrics |
 | `POST` | `/api/cancellations` | Trigger recovery for a slot |
-| `POST` | `/webhooks/fonio` | Receive fonio post-call cancellation events |
-| `POST` | `/webhooks/elevenlabs` | Receive ElevenLabs call events |
+| `POST` | `/webhooks/fonio` | Receive fonio post-call cancellation + outcome events |
 | `POST` | `/api/demo/simulate-fonio-trigger` | Demo: fonio inbound call detected a cancellation |
 | `POST` | `/api/demo/simulate-cancellation` | Demo: cancel a slot + start job |
 | `POST` | `/api/demo/simulate-call-outcome` | Demo: apply call outcome to job |
@@ -174,8 +175,8 @@ Then start without `DEMO_MODE=true` and the system will make real calls.
 | SQLite data model | ✅ | — |
 | Agent prompt generation | ✅ | — |
 | fonio post-call webhook integration | ✅ | Simulated trigger endpoint |
-| ElevenLabs outbound call API | ✅ (with creds) | Logged only |
-| Actual voice call | With ElevenLabs creds | Skipped (DEMO_MODE) |
+| fonio outbound call API | ✅ (with creds) | Logged only |
+| Actual voice call | With fonio creds | Skipped (DEMO_MODE) |
 | Vienna Dental Centre data | ✅ Seed data | — |
 | Webhook HMAC verification | ✅ (if secret set) | Skipped |
 
@@ -194,9 +195,7 @@ src/
   recovery.ts        Recovery orchestration engine
   agent-prompt.ts    Dynamic agent prompt builder
   providers/
-    elevenlabs.ts    ElevenLabs voice API client
-  webhooks/
-    elevenlabs.ts    Webhook parser + HMAC verification
+    fonio.ts         fonio Public API voice client
 public/
   index.html         Operator's Cockpit UI
   styles.css         Dark sidebar, Cockpit layout

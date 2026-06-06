@@ -488,6 +488,24 @@ a { text-decoration: none; color: inherit }
 .setup-card-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px }
 .setup-form { display: flex; flex-direction: column; gap: 12px }
 
+/* Inline list-editors (providers / appointment types) */
+.setup-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px }
+.setup-list-item { display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r);
+  font-size: 0.83rem; color: var(--ink) }
+.setup-list-item .sli-meta { font-size: 0.72rem; color: var(--muted); font-weight: 400 }
+.setup-list-item .sli-del { flex-shrink: 0; background: none; border: none; color: var(--muted-light);
+  font-size: 1.05rem; line-height: 1; padding: 2px 7px; border-radius: var(--r-sm);
+  transition: background .15s, color .15s }
+.setup-list-item .sli-del:hover { background: var(--red-bg); color: var(--red) }
+.setup-list-empty { font-size: 0.78rem; color: var(--muted); padding: 6px 2px }
+.setup-add-row { display: flex; gap: 8px; align-items: center }
+.setup-inline-input {
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--bg); color: var(--ink); font-size: 13px; font-family: inherit;
+  flex: 1; min-width: 0; transition: border-color .15s }
+.setup-inline-input:focus { outline: none; border-color: var(--indigo) }
+
 .setup-env-table { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px }
 .setup-env-row { display: flex; align-items: center; justify-content: space-between;
   padding: 8px 12px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border) }

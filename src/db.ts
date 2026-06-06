@@ -301,4 +301,20 @@ LANGUAGE: Conduct this call in the patient's preferred language.`;
       now);
 }
 
+// ── Reset demo data ────────────────────────────────────────────────────────────
+// Wipes every table and reseeds the original demo dataset so a live demo can be
+// replayed from a clean state. Powers the "Reset demo" button in the dashboard.
+export function resetDemoData(): void {
+  // Delete in FK-safe order (children before parents); foreign_keys pragma is ON.
+  const tables = [
+    "appointments", "call_attempts", "recovery_jobs", "waitlist",
+    "slots", "patients", "appointment_types", "providers",
+    "agent_config", "tool_calls_log", "practice",
+  ];
+  for (const table of tables) {
+    db.exec(`DELETE FROM ${table}`);
+  }
+  seedDemoData();
+}
+
 export { randomUUID };

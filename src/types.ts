@@ -150,7 +150,7 @@ export type CallAttempt = {
 
 // ── API / legacy types ────────────────────────────────────────────────────────
 
-export type TelephonyProvider = "elevenlabs" | "fonio";
+export type TelephonyProvider = "fonio";
 
 export type OutboundCallRequest = {
   toNumber: string;

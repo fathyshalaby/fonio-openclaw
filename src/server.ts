@@ -1,20 +1,20 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type ErrorRequestHandler } from "express";
-import { config, getMissingElevenLabsConfig, isCallConfigured } from "./config.js";
-import { ConfigurationError, UpstreamProviderError } from "./providers/elevenlabs.js";
+import { config, getMissingCallConfig, isCallConfigured } from "./config.js";
+import { FonioConfigurationError, FonioUpstreamError } from "./providers/fonio.js";
 import {
   getPractice, updatePractice, listSlots, getSlotWithDetails, cancelSlot,
   listActiveWaitlist, listAllWaitlist, listRecoveryJobs, getRecoveryJob, getRecoveryJobWithDetails,
   listCallAttemptsByJob, getDashboardMetrics, listProviders, listAppointmentTypes,
+  createProvider, deleteProvider, createAppointmentType, deleteAppointmentType,
   getCallAttemptByConversationId, updateCallAttempt,
   listPatients, getPatient, getPatientByPhone, createPatient, updatePatient,
   getWaitlistEntry, addToWaitlist, updateWaitlistEntry, removeFromWaitlist,
   getAgentConfig, updateAgentConfig, logToolCall, listToolCallLogs,
 } from "./store.js";
-import { seedDemoData } from "./db.js";
+import { seedDemoData, resetDemoData } from "./db.js";
 import { triggerRecovery, processCallOutcome, simulateCallOutcome } from "./recovery.js";
-import { parseElevenLabsWebhook } from "./webhooks/elevenlabs.js";
 import type { CallAttemptOutcome } from "./types.js";
 import { z } from "zod";
 
@@ -28,66 +28,25 @@ seedDemoData();
 // ── Static files ──────────────────────────────────────────────────────────────
 app.use(express.static(publicDir));
 
-// ── Webhook (raw body required for HMAC) ──────────────────────────────────────
-app.post("/webhooks/elevenlabs",
-  express.text({ type: "application/json", limit: "25mb" }),
-  async (request, response, next) => {
-    try {
-      const event = await parseElevenLabsWebhook(request.body, request.header("elevenlabs-signature") ?? undefined);
-      const eventType = String(event.type ?? "unknown");
-      const data = (event.data ?? {}) as Record<string, unknown>;
-      const conversationId = typeof data.conversation_id === "string" ? data.conversation_id : undefined;
-
-      const isPostCall = eventType === "post_call_transcription" || eventType === "call_completed";
-      const isFailure  = eventType === "call_initiation_failure";
-
-      if (conversationId && isPostCall) {
-        const analysis = (data.analysis ?? {}) as Record<string, unknown>;
-        const transcript = data.transcript;
-        const summary = typeof analysis.transcript_summary === "string" ? analysis.transcript_summary : undefined;
-        const durationSecs = typeof data.metadata === "object" && data.metadata !== null
-          ? Number((data.metadata as Record<string, unknown>).call_duration_secs ?? 0)
-          : undefined;
-
-        // Detect outcome from analysis
-        const callSuccessful = analysis.call_successful === true;
-        const dataCollection = (analysis.data_collection_results ?? {}) as Record<string, { value: unknown }>;
-        const bookingConfirmed = dataCollection.booking_confirmed?.value === true || dataCollection.booking_confirmed?.value === "true";
-        const declined = dataCollection.declined?.value === true || dataCollection.declined?.value === "true";
-        const callbackRequested = dataCollection.callback_requested?.value === true;
-
-        let outcome: CallAttemptOutcome = "no_answer";
-        if (bookingConfirmed || callSuccessful) outcome = "booked";
-        else if (callbackRequested) outcome = "callback_requested";
-        else if (declined) outcome = "declined_time";
-
-        await processCallOutcome(conversationId, outcome, transcript, summary, durationSecs);
-      }
-
-      if (isFailure && conversationId) {
-        const attempt = getCallAttemptByConversationId(conversationId);
-        if (attempt) {
-          updateCallAttempt(attempt.id, { status: "error", outcome: "error", completed_at: new Date().toISOString() });
-        }
-      }
-
-      response.json({ received: true, type: eventType, conversationId: conversationId ?? null });
-    } catch (error) {
-      next(error);
-    }
-  }
-);
-
 app.use(express.json({ limit: "1mb" }));
 
 // ── Health ────────────────────────────────────────────────────────────────────
-app.get("/health", (_req, res) => {
+app.get("/health", (req, res) => {
+  const practice = getPractice();
+  const fonioConnected = Boolean(config.FONIO_API_KEY);
+  const host = req.get("host") ?? "";
+  const isLocalhost = host.startsWith("localhost") || host.startsWith("127.") || host.startsWith("0.0.0.0");
   res.json({
     ok: true,
     demoMode: config.DEMO_MODE,
     callConfigured: isCallConfigured(),
-    missingConfig: getMissingElevenLabsConfig(),
-    webhookVerification: Boolean(config.ELEVENLABS_WEBHOOK_SECRET),
+    fonioConnected,
+    fonioFromNumber: config.FONIO_FROM_NUMBER ?? null,
+    openaiConfigured: Boolean(config.OPENAI_API_KEY),
+    webhookVerification: Boolean(config.FONIO_WEBHOOK_SECRET),
+    practice: practice ? { name: practice.name, specialty: practice.specialty } : null,
+    isLocalhost,
+    missingConfig: getMissingCallConfig(),
   });
 });
 
@@ -192,8 +151,11 @@ app.post("/api/demo/simulate-call-outcome", async (req, res, next) => {
   }
 });
 
-app.post("/api/demo/reset", (_req, res) => {
-  res.json({ message: "Server restart required to fully reset seed data" });
+app.post("/api/demo/reset", (_req, res, next) => {
+  try {
+    resetDemoData();
+    res.json({ message: "Demo data reset — board, slots, waitlist and jobs are back to their starting state." });
+  } catch (error) { next(error); }
 });
 
 // ── fonio webhook ─────────────────────────────────────────────────────────────
@@ -618,6 +580,45 @@ app.post("/api/settings/test-fonio", async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Providers CRUD
+app.post("/api/settings/providers", (req, res, next) => {
+  try {
+    const { name, specialty } = z.object({
+      name: z.string().min(1).max(100),
+      specialty: z.string().max(100).optional(),
+    }).parse(req.body);
+    const provider = createProvider({ name, specialty: specialty ?? null });
+    res.status(201).json({ provider });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/settings/providers/:id", (req, res, next) => {
+  try {
+    deleteProvider(req.params.id);
+    res.json({ ok: true });
+  } catch (error) { next(error); }
+});
+
+// Appointment types CRUD
+app.post("/api/settings/appointment-types", (req, res, next) => {
+  try {
+    const data = z.object({
+      name: z.string().min(1).max(100),
+      duration_minutes: z.coerce.number().int().min(5).max(480),
+      revenue_euros: z.coerce.number().min(0),
+    }).parse(req.body);
+    const type = createAppointmentType(data);
+    res.status(201).json({ type });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/settings/appointment-types/:id", (req, res, next) => {
+  try {
+    deleteAppointmentType(req.params.id);
+    res.json({ ok: true });
+  } catch (error) { next(error); }
+});
+
 // ── Agent Studio ───────────────────────────────────────────────────────────────
 app.get("/api/agent/config", (_req, res) => {
   const config = getAgentConfig();
@@ -714,11 +715,11 @@ Keep all {{variable}} placeholders exactly as they are. Return ONLY the improved
 
 // ── Error handler ─────────────────────────────────────────────────────────────
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
-  if (error instanceof ConfigurationError) {
+  if (error instanceof FonioConfigurationError) {
     res.status(500).json({ error: error.message });
     return;
   }
-  if (error instanceof UpstreamProviderError) {
+  if (error instanceof FonioUpstreamError) {
     res.status(502).json({ error: error.message, upstreamStatus: error.status, upstreamBody: error.body });
     return;
   }
@@ -740,7 +741,7 @@ app.listen(config.PORT, () => {
 ╚══════════════════════════════════════════════════╝
 
   Demo mode : ${config.DEMO_MODE ? "ON  (no real calls)" : "OFF (live calls)"}
-  Calls     : ${isCallConfigured() ? "configured" : "not configured — set ELEVENLABS_API_KEY etc."}
+  Calls     : ${isCallConfigured() ? "configured" : "not configured — set FONIO_API_KEY + FONIO_FROM_NUMBER"}
   Dashboard : http://localhost:${config.PORT}
 `);
 });
